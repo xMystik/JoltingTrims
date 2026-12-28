@@ -77,7 +77,7 @@ public class JUtil {
                 .setAmount(1)
                 .setDisplayName(itemSection.getString("name"))
                 .setLoreFromStringList(itemLore)
-                .setCustomModelData(itemSection.getInt("model"))
+                .setCustomModelData(itemSection.getInt("model")).setItemModelFromConfig(itemSection, "model")
                 .hideItemFlags()
                 .build();
 
@@ -129,7 +129,7 @@ public class JUtil {
                 .setAmount(1)
                 .setDisplayName(itemSection.getString("name"))
                 .setLoreFromStringList(itemSection.getStringList("lore"))
-                .setCustomModelData(itemSection.getInt("model"))
+                .setCustomModelData(itemSection.getInt("model")).setItemModelFromConfig(itemSection, "model")
                 .hideItemFlags()
                 .build();
 

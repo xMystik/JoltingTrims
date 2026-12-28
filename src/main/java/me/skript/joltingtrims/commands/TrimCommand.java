@@ -36,7 +36,7 @@ public class TrimCommand implements CommandExecutor, TabCompleter {
 
             if (args.length == 1) {
                 if (args[0].equalsIgnoreCase("menu")) {
-                    if ((sender.hasPermission("joltingtrims.menu") && plugin.getConfigurationFile().getBoolean("trim-command")) || sender.isOp()) {
+                    if (plugin.getConfigurationFile().getBoolean("trim-command") || sender.hasPermission("joltingtrims.admin")) {
                         new GeneralMenu(player).openMenu();
                     }
                     else {
@@ -45,7 +45,7 @@ public class TrimCommand implements CommandExecutor, TabCompleter {
                     return true;
                 }
                 else if (args[0].equalsIgnoreCase("reload")) {
-                    if (sender.hasPermission("joltingtrims.reload") || sender.isOp()) {
+                    if (sender.hasPermission("joltingtrims.admin")) {
                         dataManager.startReloading();
                         dataManager.closeAllMenus();
                         plugin.reloadConfigurationFile();

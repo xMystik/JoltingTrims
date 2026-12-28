@@ -14,12 +14,20 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.trim.TrimMaterial;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class MaterialMenu extends JMenu {
 
     private final JoltingTrims plugin = JoltingTrims.getInstance();
     private final DataManager dataManager = plugin.getDataManager();
+
+    private final Map<Integer, String> options = new HashMap<>();
+
+    public String optionAt(int slot) {
+        return options.get(slot);
+    }
 
     public MaterialMenu(Player owner) {
         super(owner);
@@ -42,6 +50,8 @@ public class MaterialMenu extends JMenu {
 
     @Override
     public void setupContents() {
+        getInventory().clear();
+        options.clear();
         ConfigurationSection layoutSection = plugin.getMaterialMenuFile().getConfigurationSection("Layout");
 
         JUtil.setupInventoryLayout(layoutSection, getInventory());
@@ -85,7 +95,13 @@ public class MaterialMenu extends JMenu {
                         }
 
                         // Adds the material item to the GUI
-                        getInventory().addItem(matItem);
+                        int slot = getInventory().firstEmpty();
+                        if (slot < 0) {
+                            plugin.getLogger().warning("No free trim slot for " + matName);
+                            break;
+                        }
+                        options.put(slot, matName);
+                        getInventory().setItem(slot, matItem);
                     }
                 }
             }

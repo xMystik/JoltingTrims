@@ -77,8 +77,7 @@ Layout:
       - 6
       - 7
       - 28
-      - 29
-      - 33
+      - 31
       - 34
   Back-Item-1:
     type: GENERAL_MENU_OPENER

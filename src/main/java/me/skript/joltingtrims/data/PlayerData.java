@@ -18,6 +18,8 @@ public class PlayerData {
     private TrimMaterial previousMaterial;
     private TrimPattern previousPattern;
     private ItemStack editingItem;
+    private int sourceSlot = -1;
+    private boolean removingTrim;
 
     public PlayerData(UUID playerUUID, ItemStack editingItem, TrimMaterial material, TrimPattern pattern) {
         this.playerUUID = playerUUID;
@@ -62,6 +64,7 @@ public class PlayerData {
     public void setTrimMaterial(Material material) {
         this.previousMaterial = this.material;
         this.material = JUtil.convertToTrimMaterial(material);
+        removingTrim = false;
     }
 
     public void setTrimMaterial(TrimMaterial material) {
@@ -74,6 +77,7 @@ public class PlayerData {
 
     public void setTrimPattern(Material material) {
         this.pattern = JUtil.convertToTrimPattern(material);
+        removingTrim = false;
     }
 
     public void setPreviousTrimMaterial(TrimMaterial trimMaterial) {
@@ -84,7 +88,28 @@ public class PlayerData {
         this.previousPattern = trimPattern;
     }
 
-    public void setEditingItem(ItemStack editingItem) {
-        this.editingItem = editingItem;
+    public int getSourceSlot() {
+        return sourceSlot;
+    }
+
+    public void selectArmor(int slot, ItemStack armor) {
+        sourceSlot = slot;
+        editingItem = armor.clone();
+        removingTrim = false;
+        var current = armor.getData(io.papermc.paper.datacomponent.DataComponentTypes.TRIM);
+        if (current != null) {
+            material = current.armorTrim().getMaterial();
+            pattern = current.armorTrim().getPattern();
+        }
+    }
+
+    public boolean isRemovingTrim() {
+        return removingTrim;
+    }
+
+    public void clearTrim() {
+        pattern = null;
+        material = null;
+        removingTrim = true;
     }
 }

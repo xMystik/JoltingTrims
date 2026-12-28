@@ -9,3 +9,8 @@ commands:
   trim:
     description: Main command of the armor trimming settings!
     usage: /<command>
+
+permissions:
+  joltingtrims.admin:
+    description: Full JoltingTrims management
+    default: op

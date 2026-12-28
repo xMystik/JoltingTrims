@@ -2,22 +2,15 @@ package me.skript.joltingtrims.listeners;
 
 import me.skript.joltingtrims.data.DataManager;
 import me.skript.joltingtrims.JoltingTrims;
-import me.skript.joltingtrims.data.PlayerData;
 import me.skript.joltingtrims.menus.GeneralMenu;
 import me.skript.joltingtrims.menus.MaterialMenu;
 import me.skript.joltingtrims.menus.PatternMenu;
 import me.skript.joltingtrims.utilities.*;
-import me.skript.joltingtrims.utilities.ItemType;
-import org.bukkit.Material;
-import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.*;
 import org.bukkit.inventory.Inventory;
-import org.bukkit.inventory.ItemStack;
-
-import java.util.List;
 
 public class GeneralMenuListener implements Listener {
 
@@ -31,164 +24,77 @@ public class GeneralMenuListener implements Listener {
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
     }
 
+    private boolean trimMenu(Inventory inventory) {
+        var holder = inventory.getHolder();
+        return holder instanceof GeneralMenu || holder instanceof PatternMenu || holder instanceof MaterialMenu;
+    }
+
+    @EventHandler
+    public void onDrag(InventoryDragEvent event) {
+        if (trimMenu(event.getView().getTopInventory())) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onClose(InventoryCloseEvent event) {
+        if (!trimMenu(event.getInventory()) || !(event.getPlayer() instanceof Player player)) return;
+        if (event.getReason() == InventoryCloseEvent.Reason.OPEN_NEW) {
+            plugin.getServer().getScheduler().runTask(plugin, () -> {
+                if (!trimMenu(player.getOpenInventory().getTopInventory())) dataManager.clearPlayerData(player);
+            });
+        } else {
+            dataManager.clearPlayerData(player);
+        }
+    }
+
     @EventHandler
     public void onGeneralMenuClick(InventoryClickEvent event) {
-        if (event.getClickedInventory() == null || event.getCurrentItem() == null || !(event.getWhoClicked() instanceof Player)) {
+        var top = event.getView().getTopInventory();
+        if (!(top.getHolder() instanceof GeneralMenu menu) || !(event.getWhoClicked() instanceof Player player)) return;
+        event.setCancelled(true);
+        if (!event.isLeftClick() && !event.isRightClick()) return;
+        int slot = event.getSlot();
+        if (event.getClickedInventory() == event.getView().getBottomInventory()) {
+            var armor = event.getCurrentItem();
+            if (armor == null || armor.getAmount() != 1 || !JUtil.isArmorPiece(armor.getType())) return;
+            var data = dataManager.getPlayerData(player);
+            if (data.getEditingItem() != null) dataManager.clearPlayerData(player);
+            dataManager.getPlayerData(player).selectArmor(slot, armor);
+            menu.setupContents();
+            clickSound(player);
             return;
         }
-
-        Player player = (Player) event.getWhoClicked();
-
-        if(event.getView().getTopInventory().getHolder() instanceof GeneralMenu && event.getView().getBottomInventory().getHolder() instanceof Player) {
-            event.setCancelled(true);
-
-            dataManager.getPlayerData(player);
-
-            // Handle all the Item movement clicks
-            handleItemMovement(event, player);
-
-            // Handle all the other Items on the menu
-            handleOtherInteractions(event, player, event.getView().getTopInventory());
-        }
-    }
-
-    @EventHandler
-    public void onGeneralMenuOpen(InventoryOpenEvent event) {
-        Inventory inventory = event.getInventory();
-        Player player = (Player) event.getPlayer();
-
-        if(inventory.getHolder() instanceof GeneralMenu) {
-            ItemStack savedEditItem = dataManager.getPlayerData(player).getEditingItem();
-            if (savedEditItem != null) {
-                inventory.setItem(plugin.getGeneralMenuFile().getInt("item-slot"), savedEditItem);
-            }
-        }
-    }
-
-    @EventHandler
-    public void onGeneralMenuClose(InventoryCloseEvent event) {
-        Inventory inventory = event.getInventory();
-
-        if(inventory.getHolder() instanceof GeneralMenu) {
-
-            Player player = (Player) event.getPlayer();
-            ItemStack editItem = event.getInventory().getItem(plugin.getGeneralMenuFile().getInt("item-slot"));
-
-            // Check if InventoryClose was caused to open a new Inventory
-            if(event.getReason().equals(InventoryCloseEvent.Reason.OPEN_NEW)) {
-                dataManager.getPlayerData(player).setEditingItem(editItem);
-            }
-            // Check if the reason is the plugin /reload command
-            else if(event.getReason().equals(InventoryCloseEvent.Reason.PLUGIN)) {
-                // Check if the files are reloading
-                if(dataManager.isReloading()) {
-                    // If they are then check if the player's saved item is not null
-                    if(dataManager.getPlayerData(player).getEditingItem() != null) {
-                        // If its not null then give the item back to the player
-                        player.getInventory().addItem(dataManager.getPlayerData(player).getEditingItem());
-                    }
-                }
-                // Clear the player data
-                dataManager.clearPlayerData(player);
-            }
-            else {
-                dataManager.clearPlayerData(player);
-                inventory.setItem(plugin.getGeneralMenuFile().getInt("item-slot"), new ItemStack(Material.AIR));
-                if(editItem != null) {
-                    player.getInventory().addItem(editItem);
-                }
-            }
-
-        }
-    }
-
-    private void handleItemMovement(InventoryClickEvent event, Player player) {
-        ItemStack clickedItem = event.getCurrentItem();
-        Inventory topInventory = event.getView().getTopInventory();
-        int guiSlot = plugin.getGeneralMenuFile().getInt("item-slot");
-
-        if (!JUtil.isArmorPiece(clickedItem.getType())) {
+        if (event.getClickedInventory() != top) return;
+        if (slot == plugin.getGeneralMenuFile().getInt("item-slot")) {
+            dataManager.clearPlayerData(player);
+            menu.setupContents();
+            clickSound(player);
             return;
         }
-
-        if (event.getRawSlot() == guiSlot) {
-            ItemStack currentSlotItem = topInventory.getItem(guiSlot);
-
-            if (currentSlotItem != null) {
-                dataManager.clearPlayerData(player);
-                player.getInventory().addItem(currentSlotItem);
-                topInventory.setItem(guiSlot, null);
-                JUtil.playSound(player, plugin.getGeneralMenuFile().getString("button-click-sound"), 0.5f, 1.0f);
-            }
-        } else {
-            player.getInventory().removeItem(clickedItem);
-
-            ItemStack currentSlotItem = topInventory.getItem(guiSlot);
-
-            if (currentSlotItem != null) {
-                dataManager.clearPlayerData(player);
-                player.getInventory().addItem(currentSlotItem);
-            }
-
-            dataManager.getPlayerData(player).setEditingItem(clickedItem);
-            topInventory.setItem(guiSlot, clickedItem);
-            JUtil.playSound(player, plugin.getGeneralMenuFile().getString("button-click-sound"), 0.5f, 1.0f);
-        }
-    }
-
-    private void handleOtherInteractions(InventoryClickEvent event, Player player, Inventory topInventory) {
-        ConfigurationSection layoutSection = plugin.getGeneralMenuFile().getConfigurationSection("Layout");
-
-        //Get the children of the Layout section
-        if (layoutSection != null) {
-            // Loop through each child
-            for (String itemName : layoutSection.getKeys(false)) {
-                // Get the section of each child name containing its attributes
-                ConfigurationSection itemSection = layoutSection.getConfigurationSection(itemName);
-
-                // Check if the child exists, if it does get his type, material and slots
-                if (itemSection != null) {
-                    String type = itemSection.getString("type");
-                    String materialName = itemSection.getString("material");
-                    List<Integer> slots = itemSection.getIntegerList("slots");
-
-                    // Checks if the material is anything else but none
-                    // Checks if the slots of the specified Item are the ones that were triggered on the InventoryClickEvent
-                    if (!"none".equals(materialName) && slots.contains(event.getSlot())) {
-                        handleItemTypeInteraction(player, type, topInventory);
+        var layout = plugin.getGeneralMenuFile().getConfigurationSection("Layout");
+        if (layout == null) return;
+        for (String id : layout.getKeys(false)) {
+            var button = layout.getConfigurationSection(id);
+            if (button == null || !button.getIntegerList("slots").contains(slot)
+                    || "none".equalsIgnoreCase(button.getString("material"))) continue;
+            String type = button.getString("type", "");
+            plugin.getServer().getScheduler().runTask(plugin, () -> {
+                if (player.getOpenInventory().getTopInventory().getHolder() != menu) return;
+                switch (type) {
+                    case "MATERIAL_MENU_OPENER" -> new MaterialMenu(player).openMenu();
+                    case "PATTERN_MENU_OPENER" -> new PatternMenu(player).openMenu();
+                    case "FINALIZE_CHANGES" -> {
+                        JTrimFactory.apply(player, dataManager.getPlayerData(player));
+                        return;
                     }
+                    default -> { return; }
                 }
-            }
+                clickSound(player);
+            });
+            return;
         }
     }
 
-    private void handleItemTypeInteraction(Player player, String itemType, Inventory topInventory) {
-        // Checks the Item's interaction type
-
-        if (itemType.equals(ItemType.MATERIAL_MENU_OPENER.getString())) {
-
-            new MaterialMenu(player).openMenu();
-            JUtil.playSound(player, plugin.getGeneralMenuFile().getString("button-click-sound"), 0.5f, 1.0f);
-
-        } else if (itemType.equals(ItemType.PATTERN_MENU_OPENER.getString())) {
-
-            new PatternMenu(player).openMenu();
-            JUtil.playSound(player, plugin.getGeneralMenuFile().getString("button-click-sound"), 0.5f, 1.0f);
-
-        } else if (itemType.equals(ItemType.FINALIZE_CHANGES.getString())) {
-            // Gets the item on the specified item slot
-            ItemStack guiSlotItem = topInventory.getItem(plugin.getGeneralMenuFile().getInt("item-slot"));
-
-            // Checks if an item exists on the specified slot. If it doesn't then throw an error message
-            if (guiSlotItem == null) {
-                player.sendMessage(JUtil.format(plugin.getMessagesFile().getString("insert-item")));
-                JUtil.playSound(player, plugin.getGeneralMenuFile().getString("apply-changes-failure-sound"), 1.0f, 0.5f);
-                return;
-            }
-
-            PlayerData playerData = dataManager.getPlayerData(player);
-            player.getInventory().addItem(JTrimFactory.setupItem(playerData));
-        }
+    private void clickSound(Player player) {
+        JUtil.playSound(player, plugin.getGeneralMenuFile().getString("button-click-sound"), 0.5f, 1.0f);
     }
-
 }
